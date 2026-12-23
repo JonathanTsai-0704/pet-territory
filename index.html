@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>寵物領地採集規劃</title>
+<meta name="claude:search" content="寵物領地採集規劃工具。玩家填入寵物星級、現有資源、NPC 訂單與盟友請求，頁面會算出每隻寵物該派去哪個採集點、下次上線怎麼換、哪些訂單來得及。藍色地圖格子搭配黃色標示，適合手機操作，也可稱為遊戲採集計算機或派遣排程器。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1a2b);--ink:light-dark(#10243b,#e8f1fb);--mute:light-dark(#4d637a,#a3b7cc);--line:light-dark(#c9d8e8,#2a4460);--soft:light-dark(#e6f1fc,#14293f);--sea:#174f8c;--deep:#0f3a6b;--sun:#ffd24a;--coral:light-dark(#c8371f,#ff8d75);--field:light-dark(#fff,#0f2338)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(16px,calc((100vw - 1180px)/2))}
+h1,h2,h3,p{margin:0}h2{font-size:26px;font-weight:900;line-height:1.2}h3{font-size:16px}
+.mute{color:var(--mute);font-size:14px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 10px;width:100%}
+button{width:auto;cursor:pointer;font-weight:700;padding:0 16px}button.sun{background:var(--sun);color:#10243b;border-color:var(--sun)}button.x{border:0;background:none;color:var(--mute);padding:0 8px;font-weight:400}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+label{display:block;font-size:13px;color:var(--mute)}svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#top{background:var(--sea);color:#fff;padding-bottom:clamp(24px,4vw,40px)}
+#top h1{font-size:17px;font-weight:700}#top .mute{color:#cfe2f6}
+#say{font-size:clamp(30px,6vw,48px);font-weight:900;line-height:1.12;margin:10px 0 6px;text-wrap:balance}
+#map{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:20px}
+.site{background:var(--deep);border-radius:12px;padding:10px;min-height:138px;display:flex;flex-direction:column;color:#b9d0e8;font-size:14px}
+.site svg{width:34px;height:34px;opacity:.65}.site b{font-size:15px;line-height:1.3;margin-top:4px}
+.site.on{background:var(--sun);color:#10243b}.site.on svg{opacity:1}.site .who{margin-top:auto;padding-top:4px;font-weight:700;line-height:1.35}
+.site .rate{font-size:13px}
+#idle{margin-top:12px}
+#note{background:var(--sun);color:#10243b;padding-block:12px}#note:empty{display:none}#note button{background:#fff;color:#10243b;border-color:#fff}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;overflow-x:auto;padding:0 max(8px,calc((100vw - 1196px)/2))}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:700;padding:14px 10px;font-size:15px}
+@media(max-width:760px){#map{grid-template-columns:repeat(3,minmax(0,1fr))}.site{min-height:128px;padding:8px}}
+</style>
+<header id="top" class="band">
+ <div class="row" style="justify-content:space-between"><h1>寵物領地採集規劃</h1><span id="clock" class="mute"></span></div>
+ <p id="say" aria-live="polite"></p><p id="sub" class="mute"></p>
+ <div id="map"></div><p id="idle" class="mute"></p>
+</header>
+<div id="note" class="band row"></div>
+<nav aria-label="頁面區塊"><a href="#stock">資源</a><a href="#next">換點</a><a href="#orders">訂單</a><a href="#allies">盟友</a><a href="#pets">寵物</a><a href="#config">調整</a></nav>
+<style>
+.duo{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:40px}
+#stockgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px;margin-top:16px}
+.st label{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:14px;margin-bottom:4px}.st svg{width:22px;height:22px;flex:none}
+.st p{font-size:13px;color:var(--mute);line-height:1.35;margin-top:4px;min-height:18px}.st p.need{color:var(--coral);font-weight:700}
+#steps{list-style:none;margin:16px 0 0;padding:0}#steps li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+#steps b.t{font-size:15px}#steps span{display:block}
+@media(max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}#stockgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band duo">
+ <div id="stock"><h2>現有資源</h2><p class="mute" id="stale">每次上線先更新這裡，可以直接照遊戲輸入，例如 10.3K</p><div id="stockgrid"></div></div>
+ <div id="next"><h2>之後上線怎麼換</h2><p class="mute">只列出需要移動的寵物，其餘留在原地</p><ol id="steps"></ol></div>
+</section>
+<style>
+.soft{background:var(--soft)}.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;margin:16px 0}
+.card{background:var(--bg);border-radius:12px;padding:14px;border:1px solid var(--line)}
+.card.done{opacity:.75}.card.done .g2,.card.done .adv{display:none}.g2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.adv{margin-top:12px;font-size:15px;line-height:1.45}.adv b{display:inline-block;border-radius:6px;padding:1px 8px;margin-right:6px;background:var(--line)}
+.adv b.go{background:var(--sun);color:#10243b}.adv b.no{background:none;border:1px solid var(--line);color:var(--mute)}
+.chk{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--ink);min-height:44px}.chk input{width:20px;min-height:20px;height:20px;accent-color:var(--sea)}
+.num{width:84px}
+</style>
+<section class="band soft" id="orders"><div class="row" style="justify-content:space-between"><h2>NPC 訂單</h2><label class="row">剩餘求助次數 <input id="ask" class="num" data-p="ask" inputmode="numeric"></label></div>
+ <div id="olist" class="list"></div><button data-a="addo">新增訂單</button></section>
+<section class="band" id="allies"><div class="row" style="justify-content:space-between"><h2>盟友請求</h2><label class="row">剩餘支援次數 <input id="sup" class="num" data-p="sup" inputmode="numeric"></label></div>
+ <p class="mute">挑你有機會幫忙的填就好，最多 10 筆。支援要自己手動按，記得在結算前完成。</p>
+ <div id="rlist" class="list"></div><button data-a="addr">新增請求</button></section>
+<style>
+.pet{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(4,minmax(0,1fr));gap:8px;padding:12px 0;border-top:1px solid var(--line);align-items:end}
+.pet .nm{align-self:center;line-height:1.35}.pet .nm b{font-size:17px}.pet .nm span{display:block;font-size:13px;color:var(--mute)}.pet .nm .bad{color:var(--coral)}.pet .nm i{font-style:normal;background:var(--sun);color:#10243b;border-radius:6px;padding:0 6px;font-size:13px;margin-left:6px}
+summary{cursor:pointer;font-weight:700;padding:14px 0;font-size:18px}
+.cfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:16px 0}
+textarea{width:100%;min-height:90px;font:14px/1.4 monospace;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);padding:10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#10243b;color:#fff;border-radius:10px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;z-index:9;border:1px solid #fff4;white-space:nowrap}
+@media(max-width:700px){.pet{grid-template-columns:repeat(2,minmax(0,1fr))}.pet .nm{grid-column:1/-1}}
+</style>
+<section class="band soft" id="pets"><h2>我的寵物</h2><p class="mute">先填星級。再把寵物放進採集點，填「在哪個點」和「牠自己的時產」，就會反推育靈加成。加成最高的幾隻會標上「派遣」。</p>
+ <div id="plist"></div>
+ <div class="row" style="margin-top:16px"><input id="newpet" placeholder="新寵物名稱" aria-label="新寵物名稱" style="width:180px"><select id="newq" aria-label="品質" style="width:100px"><option>傳說<option>史詩<option>稀有</select><button data-a="addp">新增寵物</button></div></section>
+<section class="band" id="config"><h2>調整</h2><div class="cfg" id="cfg"></div>
+ <h3 style="margin-top:24px">備份或換裝置</h3><p class="mute">資料只存在這個瀏覽器。換手機前，先複製備份碼，到新裝置貼上。</p>
+ <textarea id="code" aria-label="備份碼" placeholder="在這裡貼上備份碼，再按匯入"></textarea>
+ <div class="row" style="margin-top:8px"><button class="sun" data-a="exp">複製備份碼</button><button data-a="imp">匯入</button><button data-a="wipe">全部清空</button></div>
+ <p class="mute" style="margin-top:28px">時產＝採集點基礎效率 ×（1＋星級＋寶典＋育靈）。先挑時間內做得到、總分最高的訂單與支援組合，再依上線時間排派遣，優先湊齊自己的訂單。結果是近似最佳解。結算時間以台灣時間每週一、週四 12:00 計算。數值依 2026 年 12 月的遊戲畫面整理，非官方工具。</p></section>
+<div id="toast"><span></span><button class="sun" data-a="undo">復原</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const SITES=[['虛空裂口','虛空碎晶',100],['無拘曠野','曠野風羽',300],['幽暗沼澤','沼澤靈草',300],['湮滅半島','湮滅黑曜',200],['死蔭之地','暗影魂石',200],['紅葉王庭','王庭紅珀',200],['無盡沙海','沙海晶砂',600],['荊棘密林','荊棘藤芯',600],['龍獸沼澤','龍獸鱗片',600],['冷冽穀','冷穀霜蕊',600],['近郊森林','山林木材',1000],['荒涼之地','荒原赤鐵',1000]];
+const p=(d,c,e='')=>`<path d="${d}" fill="${c}" ${e}/>`;
+const ICON=[p('M12 2l4 9-4 11-4-11z','#a66bff')+p('M6 9l3 6-2 7-4-7zM18 9l3 6-3 7-3-7z','#7a3fe0'),p('M20 3C9 4 5 11 6 18c8 0 13-5 14-15z','#7fd8e8')+p('M4 22L17 7','none','stroke="#1d7f96" stroke-width="1.6"'),p('M12 21C4 17 3 10 5 5c5 2 7 7 7 16z','#5fae3c')+p('M12 21c0-9 3-14 8-15 1 7-2 12-8 15z','#3d8a2a'),p('M12 2l7 8-3 11H7L4 9z','#3b4256')+p('M12 2l1 10-6 9L4 9z','#6a7590'),p('M12 3c6 0 9 4 9 9s-4 9-9 9-9-4-9-9 3-9 9-9z','#6b36b8')+p('M8 7c3-2 6-1 7 1-3 0-5 2-6 5-2-2-2-4-1-6z','#b58cf0'),p('M12 2l3 5 5-1-1 5 3 3-6 2-4 6-4-6-6-2 3-3-1-5 5 1z','#e8641f'),p('M2 20l6-9 4 4 4-8 6 13z','#dd9a12')+p('M8 11l4 4-3 5H2z','#f3bd3f'),p('M12 5a7 7 0 107 7','none','stroke="#6f8f1e" stroke-width="4"')+p('M12 1l2 5h-4zM2 12l5-2v4zM12 23l-2-5h4z','#4c6612'),p('M12 2c7 4 8 12 0 20C4 14 5 6 12 2z','#2f7fd0')+p('M12 2c2 6 2 13 0 20C4 14 5 6 12 2z','#74b4ee'),p('M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z','#79c8ee')+p('M12 8l4 4-4 4-4-4z','#fff'),p('M3 9h14v8H3z','#8a5528')+p('M17 9a4 4 0 010 8 4 4 0 010-8z','#e0b27a'),p('M4 10l6-6 9 3 2 8-6 6H6z','#9c4a3a')+p('M10 4l3 8-7 9-2-11z','#cf7360')].map(s=>`<svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>`);
+const STAR={傳說:[3,6,9,12,15,21,27,33,39,51],史詩:[.4,1.2,2.4,3.6,5.4,7.8,10.8,14.8,19.8,25.8],稀有:[.1,.3,.6,1.1,1.9,2.9,4.1,5.6,7.6,10.6]};
+const SPIRIT=[0,6.5,13.5,21,30,41.25,56.25,75,75],TIER=['普通','優選','傳奇'],H=36e5,TW=8*H;
+const ROSTER={傳說:'夜影豹 鐵馭 山崩 魂爪 炎魔 女爵 隕星 光嘯 舞姬',史詩:'朝顏 雪怒 亮翼 巫骨 祥瑞 雪球 戾齒 樹精',稀有:'奔羚 桃豆 皓臂 星眸'};
+const num=s=>{s=String(s??'').trim().replace(/,/g,'');const m=s.match(/^(\d*\.?\d+)\s*([kKmM]?)$/);return m?m[1]*(m[2]?/k/i.test(m[2])?1e3:1e6:1):0};
+const fmt=n=>n>=1e3?(n/1e3).toFixed(n>=1e5?0:1)+'K':String(Math.ceil(n));
+
+/* ---- 計算核心：t 皆為「台灣時間當成 UTC」的毫秒數 ---- */
+const settle=t=>{const d=new Date(t);let e=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),12);while(e<=t||![1,4].includes(new Date(e).getUTCDay()))e+=24*H;return e};
+const petInfo=(q,set)=>{if(!q.s)return null;const st=STAR[q.q][q.s-1]/100,cx=num(set.codex)/100,r=num(q.rate);let sp=0,msg='',bad=0;
+ if(q.site!==''&&r){sp=r/SITES[q.site][2]-1-st-cx;const lo=q.t?SPIRIT[q.t-1]/100:0,hi=q.t?SPIRIT[q.t]/100:.75;if(sp<lo-.0015||sp>hi+.0015){bad=1;msg=sp<lo?'時產比預期低，請檢查':'時產比預期高，請檢查'}sp=Math.max(0,sp)}
+ else if(q.t){sp=SPIRIT[q.t-1]/100;msg='育靈先用階級下限估算'}else msg='未填育靈，先當 0%';
+ return{st,sp,m:1+st+sp+cx,msg,bad}};
+function plan(S,now){
+ const set=S.set,end=settle(now),T=(end-now)/H,base=SITES.map(s=>s[2]),stock=S.stock.map(num);
+ const team=S.pets.map(q=>({n:q.n,i:petInfo(q,set)})).filter(q=>q.i).map(q=>({n:q.n,m:q.i.m})).sort((a,b)=>b.m-a.m).slice(0,Math.max(1,Math.min(12,num(set.limit)||5)));
+ const sc=i=>num(set.score[i]),need=l=>{const v=Array(12).fill(0);for(const[r,a]of l)if(r!==''&&r!=null)v[r]+=num(a);return v};
+ const ords=S.orders.map((o,i)=>({i,own:1,n:need([[o.r1,o.a1],[o.r2,o.a2]]),v:sc(o.tier)+(parseFloat(o.bonus)||0),skip:o.done})).filter(o=>!o.skip&&o.n.some(x=>x));
+ const reqs=S.reqs.map((o,i)=>({i,own:0,n:need([[o.r,o.a]]),v:sc(o.tier)*num(set.supK)/100+(parseFloat(o.bonus)||0)})).filter(o=>o.n.some(x=>x));
+ const tops=[0];team.forEach((q,i)=>tops.push(tops[i]+q.m));const top=k=>tops[Math.min(k,team.length)];
+ const cap=T*(1-Math.min(90,num(set.buf))/100),supN=num(S.sup);
+ const work=sel=>base.map((b,r)=>Math.max(0,sel.reduce((a,o)=>a+o.n[r],0)-stock[r])/b);
+ const pops=[];for(let m=0;m<1<<reqs.length;m++){let c=0,x=m;while(x){c+=x&1;x>>=1}if(c<=supN)pops.push(m)}
+ const cand=[];
+ for(let a=0;a<1<<ords.length;a++)for(const b of pops){
+  const sel=ords.filter((_,i)=>a>>i&1).concat(reqs.filter((_,i)=>b>>i&1)),w=work(sel),s=[...w].sort((x,y)=>y-x),tot=s.reduce((x,y)=>x+y,0);
+  let ok=tot<=cap*top(99)+1e-9,c=0;for(let k=0;k<4&&ok;k++){c+=s[k];ok=c<=cap*top(2*k+2)+1e-9}
+  if(ok)cand.push({sel,w,tot,v:sel.reduce((x,o)=>x+o.v,0)})}
+ cand.sort((x,y)=>y.v-x.v||x.tot-y.tot);
+ const logins=set.logins.filter(Boolean).map(s=>{const[h,m]=s.split(':');return(+h+ +m/60)*H}),gap=(num(set.gap)||0)*H,slots=[];
+ let t=now;while(t<end-1000&&slots.length<60){let n=end;const day=Math.floor(t/(24*H))*24*H;for(const l of logins)for(const d of[0,1,2]){const x=day+d*24*H+l;if(x>t&&x>=t+gap&&x<n)n=x}slots.push([t,n]);t=n}
+ const sim=(c,first)=>{const own=work(c.sel.filter(o=>o.own)),sup=c.w.map((x,r)=>x-own[r]),w=[...c.w],eta=w.map(x=>x>1e-9?null:0),out=[];
+  for(const[a,b]of slots){const h=(b-a)/H,cnt=Array(12).fill(0),left=[...w],put=team.map(q=>{let best=-1,bp=1e-6;for(let r=0;r<12;r++)if(cnt[r]<2&&left[r]>1e-6){const pr=left[r]+(first&&left[r]>sup[r]+1e-4?1e4:0);if(pr>bp){bp=pr;best=r}}if(best>=0){cnt[best]++;left[best]=Math.max(0,left[best]-q.m*h)}return best});
+   for(let r=0;r<12;r++){const m=team.reduce((x,q,i)=>x+(put[i]===r?q.m:0),0);if(m){if(eta[r]===null&&w[r]<=m*h+1e-6)eta[r]=a+w[r]/m*H;w[r]=Math.max(0,w[r]-m*h)}}
+   out.push({a,b,put})}
+  return{ok:w.every(x=>x<1e-4),out,eta,first}};
+ let best=null;for(const c of cand.slice(0,600)){for(const f of[1,0]){const s=sim(c,f);if(s.ok){best={...c,...s};break}}if(best)break}
+ best=best||{sel:[],w:Array(12).fill(0),tot:0,v:0,out:slots.map(([a,b])=>({a,b,put:team.map(()=>-1)})),eta:Array(12).fill(0)};
+ const goal=base.map((_,r)=>best.sel.reduce((a,o)=>a+o.n[r],0)),ownGoal=base.map((_,r)=>best.sel.filter(o=>o.own).reduce((a,o)=>a+o.n[r],0));
+ const all=base.map((_,r)=>Math.max(0,ords.reduce((a,o)=>a+o.n[r],0)-stock[r])),avg=team.length?top(99)/team.length:1;
+ const asks=ords.filter(o=>!S.orders[o.i].asked).map(o=>{let r=-1,h=0;o.n.forEach((x,k)=>{if(x>stock[k]){const v=Math.min(x,all[k])/base[k]/avg;if(v>h){h=v;r=k}}});return{i:o.i,r,h}}).filter(x=>x.r>=0).sort((a,b)=>b.h-a.h).slice(0,num(S.ask));
+ return{end,T,team,stock,best,goal,ownGoal,asks,ords,reqs,base}}
+window.petPlan=plan;
+
+/* ---- 狀態 ---- */
+const KEY='pet-territory-v1',emptySet=()=>({limit:'5',codex:'0',supK:'50',buf:'10',gap:'1',logins:['08:00','13:00','21:00',''],score:['1','2','3']});
+const blank=()=>({v:1,sample:0,period:0,at:0,stock:Array(12).fill(''),ask:'3',sup:'3',orders:[],reqs:[],set:emptySet(),pets:Object.entries(ROSTER).flatMap(([q,l])=>l.split(' ').map(n=>({n,q,s:0,t:0,site:'',rate:''})))});
+const O=(tier,r1,a1,r2='',a2='',done=0)=>({tier,r1,a1,r2,a2,done,asked:0,bonus:''});
+const sample=()=>{const s=blank();s.sample=1;s.sup='2';s.stock=['5.03K','8','10.3K','14','538','0','30.9K','25.5K','0','0','0','0'];
+ s.orders=[O(1,6,'27K',2,'13.5K'),O(1,7,'27K',2,'13.5K'),O(2,4,'10K',0,'5K',1),O(2,3,'10K',1,'15K',1),O(0,2,'12K','','',1)];
+ s.reqs=[['盟友 A',1,7,'27K'],['盟友 B',1,6,'27K'],['盟友 C',2,2,'15K'],['盟友 D',2,4,'10K'],['盟友 E',1,5,'9K'],['盟友 F',0,5,'8K']].map(([n,tier,r,a])=>({n,tier,r,a,bonus:''}));
+ const st=[10,10,9,9,7,7,7,7,5];s.pets.forEach((q,i)=>q.s=st[i]||10);
+ [[0,2,2,'489.8'],[1,0,7,'963.7'],[2,0,7,'891.7'],[3,0,6,'909.1'],[4,1,2,'381']].forEach(([i,t,k,r])=>Object.assign(s.pets[i],{t,site:k,rate:r}));return s};
+const valid=s=>s&&s.v===1&&Array.isArray(s.pets)&&Array.isArray(s.orders)&&Array.isArray(s.reqs)&&Array.isArray(s.stock)&&s.stock.length===12&&s.set&&Array.isArray(s.set.score)&&Array.isArray(s.set.logins)&&s.pets.every(q=>STAR[q.q]);
+const idx=x=>x===''||x==null?'':Number.isInteger(+x)&&+x>=0&&+x<12?+x:'';
+const clean=s=>{s.set={...emptySet(),...s.set};s.pets.forEach(q=>{q.site=idx(q.site);q.s=Math.max(0,Math.min(10,+q.s|0));q.t=Math.max(0,Math.min(8,+q.t|0))});s.orders=s.orders.slice(0,8);s.reqs=s.reqs.slice(0,10);s.orders.forEach(o=>{o.r1=idx(o.r1);o.r2=idx(o.r2);o.tier=TIER[o.tier]?+o.tier:0});s.reqs.forEach(o=>{o.r=idx(o.r);o.tier=TIER[o.tier]?+o.tier:0});return s};
+let S,undo=null,memOK=1;const nowTW=()=>Date.now()+TW;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){memOK=0}};
+
+/* ---- 畫面 ---- */
+const opt=(l,v)=>l.map(([k,t])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${t}</option>`).join('');
+const RES=[['','選擇資源'],...SITES.map((s,i)=>[i,s[1]])],SPOT=[['','未填'],...SITES.map((s,i)=>[i,s[0]])],TO=TIER.map((t,i)=>[i,t]);
+const sel=(path,l,v,lab)=>`<select id="${path.replace(/\./g,'-')}" data-p="${path}" aria-label="${lab}">${opt(l,v)}</select>`;
+const inp=(path,v,lab,ph='',ex='inputmode="text"')=>`<input id="${path.replace(/\./g,'-')}" data-p="${path}" value="${esc(v)}" aria-label="${lab}" placeholder="${ph}" autocomplete="off" ${ex}>`;
+const chk=(path,v,t)=>`<label class="chk"><input type="checkbox" id="${path.replace(/\./g,'-')}" data-p="${path}"${v?' checked':''}>${t}</label>`;
+function form(){
+ $('ask').value=S.ask;$('sup').value=S.sup;
+ $('stockgrid').innerHTML=SITES.map((s,i)=>`<div class="st"><label for="stock-${i}">${ICON[i]}${s[1]}</label>${inp('stock.'+i,S.stock[i],s[1]+'現有數量','0')}<p id="sg${i}"></p></div>`).join('');
+ $('olist').innerHTML=S.orders.map((o,i)=>`<div class="card" id="oc${i}"><div class="row" style="justify-content:space-between"><h3>訂單 ${i+1}</h3><button class="x" data-a="delo" data-i="${i}" aria-label="刪除訂單 ${i+1}">刪除</button></div><div class="g2" style="margin-top:0">${sel(`orders.${i}.tier`,TO,o.tier,'等級')}${inp(`orders.${i}.bonus`,o.bonus,'手動加分','加分')}</div><div class="g2">${sel(`orders.${i}.r1`,RES,o.r1,'資源 1')}${inp(`orders.${i}.a1`,o.a1,'數量 1','數量')}</div><div class="g2">${sel(`orders.${i}.r2`,RES,o.r2,'資源 2')}${inp(`orders.${i}.a2`,o.a2,'數量 2','數量')}</div><div class="row" style="gap:18px">${chk(`orders.${i}.done`,o.done,'已完成')}${chk(`orders.${i}.asked`,o.asked,'已求助')}</div><div class="adv" id="oa${i}"></div></div>`).join('')||'<p class="mute">還沒有訂單。照遊戲「領地委託」畫面新增。</p>';
+ $('rlist').innerHTML=S.reqs.map((o,i)=>`<div class="card"><div class="row" style="flex-wrap:nowrap">${inp(`reqs.${i}.n`,o.n,'盟友名稱','盟友名稱')}<button class="x" style="flex:none" data-a="delr" data-i="${i}" aria-label="刪除請求 ${i+1}">刪除</button></div><div class="g2">${sel(`reqs.${i}.tier`,TO,o.tier,'等級')}${inp(`reqs.${i}.bonus`,o.bonus,'手動加分','加分')}</div><div class="g2">${sel(`reqs.${i}.r`,RES,o.r,'需要的資源')}${inp(`reqs.${i}.a`,o.a,'需要的數量','數量')}</div><div class="adv" id="ra${i}"></div></div>`).join('')||'<p class="mute">還沒有請求。照遊戲「聯盟互助」畫面新增。</p>';
+ const open=[...document.querySelectorAll('#plist details')].map(d=>d.open);
+ $('plist').innerHTML=Object.keys(STAR).map((q,k)=>{const l=S.pets.map((x,i)=>[x,i]).filter(([x])=>x.q===q);return`<details${(open.length?open[k]:k===0)?' open':''}><summary>${q}（${l.length}）</summary>${k?`<button data-a="max" data-q="${q}" style="margin-bottom:12px">${q}全部設為 10 星</button>`:''}${l.map(([x,i])=>`<div class="pet"><div class="nm"><b>${esc(x.n)}</b><i id="pi${i}" hidden>派遣</i><span id="pm${i}"></span></div><label>星級${sel(`pets.${i}.s`,[[0,'沒有'],...Array.from({length:10},(_,j)=>[j+1,j+1+' 星'])],x.s,x.n+'星級')}</label><label>育靈階級${sel(`pets.${i}.t`,[[0,'未填'],...Array.from({length:8},(_,j)=>[j+1,j+1+' 階'])],x.t,x.n+'育靈階級')}</label><label>在哪個點${sel(`pets.${i}.site`,SPOT,x.site,x.n+'所在採集點')}</label><label>牠自己的時產${inp(`pets.${i}.rate`,x.rate,x.n+'時產','例如 489.8','inputmode="decimal"')}</label></div>`).join('')}</details>`}).join('');
+ const c=(path,l,v,ex)=>`<label>${l}${inp(path,v,l,'',ex||'inputmode="decimal"')}</label>`,s=S.set;
+ $('cfg').innerHTML=s.logins.map((v,i)=>c('set.logins.'+i,`平常上線時間 ${i+1}`,v,'type="time"')).join('')+c('set.limit','派遣上限（隻）',s.limit)+c('set.codex','寶典採集加成（%）',s.codex)+s.score.map((v,i)=>c('set.score.'+i,TIER[i]+'訂單分數',v)).join('')+c('set.supK','支援算訂單分數的幾 %',s.supK)+c('set.buf','保留時間緩衝（%）',s.buf)+c('set.gap','至少隔幾小時才換點',s.gap)}
+const when=t=>{const d=new Date(t),n=new Date(nowTW()),z=x=>String(x).padStart(2,'0'),diff=Math.floor(t/(24*H))-Math.floor(+n/(24*H));return(diff===0?'今天':diff===1?'明天':'週'+'日一二三四五六'[d.getUTCDay()])+' '+z(d.getUTCHours())+':'+z(d.getUTCMinutes())};
+let P;
+function draw(){
+ const now=nowTW();if(S.sample||!S.period)S.period=settle(now);P=plan(S,now);const{best:B,team,stock}=P,names=r=>SITES[r][1];
+ const no=B.sel.filter(o=>o.own).length,ns=B.sel.length-no,first=B.out[0],mm=Math.floor((P.end-now)/6e4+1e-6),h=Math.floor(mm/60),left=`${h} 小時 ${mm%60} 分後結算`;
+ $('clock').textContent=left;
+ $('say').textContent=!team.length?'先填寵物星級，就能開始規劃':!P.ords.length&&!P.reqs.length?'填入訂單，看看該派誰去哪':no||ns?`結算前可以${no?`完成 ${no} 張訂單`:''}${no&&ns?'，':''}${ns?`支援 ${ns} 次`:''}`:'剩下的時間湊不齊任何一張';
+ const lastEta=Math.max(...B.eta.map(x=>x||0));
+ $('sub').textContent=B.sel.length?(lastEta?`照下面派遣，${when(lastEta)} 左右全部湊齊`:'需要的資源都夠了，可以直接交'):P.ords.length&&team.length?'試試向盟友求助，或在「調整」降低時間緩衝':'';
+ $('map').innerHTML=SITES.map((s,r)=>{const w=team.filter((_,i)=>first&&first.put[i]===r),m=w.reduce((a,q)=>a+q.m,0);return`<div class="site${w.length?' on':''}">${ICON[r]}<b>${s[0]}</b>${w.length?`<span class="who">${w.map(q=>esc(q.n)).join('<br>')}</span><span class="rate">${(m*s[2]).toFixed(1)}/時</span>`:`<span class="rate">${s[1]}</span>`}</div>`}).join('');
+ const idle=team.filter((_,i)=>!first||first.put[i]<0).map(q=>q.n);$('idle').textContent=idle.length&&B.sel.length?`${idle.join('、')} 目前沒有必要任務，留在原地即可`:'';
+ SITES.forEach((s,r)=>{const e=$('sg'+r),g=P.goal[r]-stock[r];e.className=g>0?'need':'';e.textContent=g>0?`還要 ${fmt(g)}，${when(B.eta[r])}`:P.goal[r]?'已湊齊':''});
+ $('stale').textContent=S.at&&now-S.at>H&&!S.sample?`上次更新是 ${Math.floor((now-S.at)/H)} 小時前，請先更新再看建議`:'每次上線先更新這裡，可以直接照遊戲輸入，例如 10.3K';
+ const steps=[];for(let i=1;i<B.out.length;i++){const a=B.out[i-1],b=B.out[i],mv=team.map((q,k)=>b.put[k]>=0&&b.put[k]!==lastPut(B.out,i-1,k)?`${esc(q.n)} → ${SITES[b.put[k]][0]}`:'').filter(Boolean);if(mv.length)steps.push(`<li><b class="t">${when(b.a)}</b><div>${mv.map(x=>`<span>${x}</span>`).join('')}</div></li>`)}
+ $('steps').innerHTML=steps.join('')||`<li><b class="t">不用換</b><div>${B.sel.length?'維持上面的派遣到結算就好':'有可以完成的訂單後，這裡會列出換點時間'}</div></li>`;
+ S.orders.forEach((o,i)=>{const e=$('oa'+i),x=P.ords.find(q=>q.i===i),ask=P.asks.find(q=>q.i===i);$('oc'+i).className='card'+(o.done?' done':'');
+  if(o.done||!x){e.innerHTML=o.done?'':'<span class="mute">填好資源和數量後會出現建議</span>';return}
+  const on=B.sel.includes(x),miss=x.n.map((v,r)=>v>stock[r]?r:-1).filter(r=>r>=0);
+  e.innerHTML=(on?(miss.length?`<b>繼續採集</b>${when(Math.max(...miss.map(r=>B.eta[r]||0)))} 湊齊`:'<b class="go">可以交了</b>'):'<b class="no">先不做</b>時間不夠或分數較低')+(miss.length?`<br>還缺 ${miss.map(r=>names(r)+' '+fmt(x.n[r]-stock[r])).join('、')}`:'')+(ask?`<br>建議求助 ${names(ask.r)}，約省 ${ask.h.toFixed(0)} 寵物工時`:'')});
+ S.reqs.forEach((o,i)=>{const e=$('ra'+i),x=P.reqs.find(q=>q.i===i);if(!x){e.innerHTML='<span class="mute">填好資源和數量後會出現建議</span>';return}
+  const on=B.sel.includes(x),r=+o.r,ok=stock[r]-P.ownGoal[r]>=x.n[r];e.innerHTML=on?(ok?'<b class="go">可以支援了</b>':`<b>湊齊後支援</b>${when(B.eta[r])}`):'<b class="no">不支援</b>'});
+ S.pets.forEach((q,i)=>{const f=petInfo(q,S.set),e=$('pm'+i);$('pi'+i).hidden=!f||!team.some(t=>t.n===q.n);e.className=f&&f.bad?'bad':'';e.textContent=f?`加成 ${((f.m-1)*100).toFixed(1)}%（星級 ${(f.st*100).toFixed(1)}%，育靈 ${(f.sp*100).toFixed(1)}%）${f.msg?' '+f.msg:''}`:'沒有這隻'});
+ const old=S.period!==settle(now);
+ $('note').innerHTML=S.sample?'<span>目前是範例資料。</span><button data-a="start">清空，填我自己的</button><button data-a="keep">直接改這份</button>':old?'<span>新的一期開始了，上一期剩餘的資源已被清空。</span><button data-a="newp">清空上一期資料</button>':memOK?'':'<span>這個瀏覽器無法存檔，離開前請先複製備份碼。</span>'}
+const lastPut=(o,i,k)=>{for(;i>=0;i--)if(o[i].put[k]>=0)return o[i].put[k];return-1};
+const toast=(t,u)=>{const e=$('toast');e.firstElementChild.textContent=t;e.lastElementChild.style.display=u?'':'none';e.style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',6000)};
+const change=(f,msg)=>{const b=JSON.stringify(S);f();undo=b;save();form();draw();if(msg)toast(msg,1)};
+let deb;
+document.addEventListener('input',e=>{const q=e.target.dataset.p;if(!q)return;const k=q.split('.'),l=k.pop();let o=S;for(const x of k)o=o[x];let v=e.target.type==='checkbox'?+e.target.checked:e.target.value;if(['r','r1','r2','site'].includes(l))v=v===''?'':+v;if(['s','t','tier'].includes(l))v=+v;o[l]=v;if(k[0]==='stock')S.at=nowTW();save();clearTimeout(deb);deb=setTimeout(draw,150)});
+const A={
+ start:()=>change(()=>S=blank(),'已清空，先從「寵物」填星級'),keep:()=>{S.sample=0;S.at=nowTW();S.period=settle(nowTW());save();draw()},
+ newp:()=>change(()=>{S.stock=Array(12).fill('');S.orders=[];S.reqs=[];S.ask='3';S.sup='3';S.at=0;S.period=settle(nowTW())},'已換到新一期'),
+ addo:()=>{if(S.orders.length>=8)return toast('最多 8 張訂單');S.orders.push(O(1,'',''));save();form();draw();$(`orders-${S.orders.length-1}-tier`).focus()},
+ addr:()=>{if(S.reqs.length>=10)return toast('最多 10 筆請求');S.reqs.push({n:'',tier:1,r:'',a:'',bonus:''});save();form();draw();$(`reqs-${S.reqs.length-1}-n`).focus()},
+ delo:b=>change(()=>S.orders.splice(b.dataset.i,1),'已刪除訂單'),delr:b=>change(()=>S.reqs.splice(b.dataset.i,1),'已刪除請求'),
+ max:b=>change(()=>S.pets.forEach(q=>{if(q.q===b.dataset.q)q.s=10}),`${b.dataset.q}寵物都設為 10 星`),
+ addp:()=>{const n=$('newpet').value.trim();if(!n)return $('newpet').focus();if(S.pets.some(q=>q.n===n))return toast('已經有這隻寵物');change(()=>S.pets.push({n,q:$('newq').value,s:1,t:0,site:'',rate:''}),'已新增 '+n);$('newpet').value=''},
+ exp:async()=>{const c=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(S))));$('code').value=c;try{await navigator.clipboard.writeText(c);toast('已複製備份碼')}catch(e){$('code').select();toast('請手動複製框內的備份碼')}},
+ imp:()=>{try{const s=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob($('code').value.trim()),c=>c.charCodeAt(0))));if(!valid(s))throw 0;change(()=>S=clean(s),'已匯入')}catch(e){toast('備份碼不完整，請重新複製')}},
+ wipe:()=>change(()=>S=blank(),'已全部清空'),undo:()=>{if(undo){S=JSON.parse(undo);undo=null;save();form();draw();$('toast').style.display='none'}}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b)});
+const start=d=>{let s=d&&d.s;if(!valid(s))try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=valid(s)?clean(s):sample();form();draw();setInterval(draw,60000)};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({s:S}));hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
